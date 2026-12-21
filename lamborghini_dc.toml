@@ -1,0 +1,389 @@
+# N64Recomp configuration for the Automobili Lamborghini (USA) Dreamcast port.
+# Paths are relative to this file. Run tools/generate.sh from the repo root.
+#
+# Symbols, stubs and ignored functions come from alondero/automobililamborghini-recomp (GPL-3.0),
+# the N64Recomp PC port, the same set its Miyoo Mini build uses for the stock game. Its desktop
+# hooks and instruction patches (16-car fields, widescreen, RT64, mods) are PC features and are not
+# used here. symbols/lamborghini_dc.syms.toml is made by tools/make_dc_toml.py (two libultra renames).
+#
+# Native in src/dc_lambo.cpp (ignored here, as on PC): func_8007F780 (the game's raw SI/Joybus
+# routine), func_8007FFF0 (alSynAddPlayer), func_80079720 (sound player status poll), the rumble
+# wrappers func_8006A7A0/A82C/A8B4/A910 and osMotorStart/Stop (func_8007AC78/AB10).
+[input]
+entrypoint = 0x80000400
+rom_file_path = "lamborghini.z64"
+symbols_file_path = "symbols/lamborghini_dc.syms.toml"
+output_func_path = "RecompiledFuncs"
+functions_per_output_file = 50
+uses_mips3_float_mode = false
+
+[patches]
+stubs = [
+    "func_80008208",
+    "func_800082CC",
+    "func_8000E468",
+    "func_80010EDC",
+    "func_80011370",
+    "func_80012728",
+    "func_80013388",
+    "func_80013EC0",
+    "func_80014150",
+    "func_80014444",
+    "func_80015290",
+    "func_80024C34",
+    "func_8002562C",
+    "func_800291CC",
+    "func_80029470",
+    "func_80029628",
+    "func_8002A294",
+    "func_8002C77C",
+    "func_80030D98",
+    "func_80031850",
+    "func_8003735C",
+    "func_80037510",
+    "func_800377A8",
+    "func_80037898",
+    "func_8003C184",
+    "func_8003DD40",
+    "func_8003F5F0",
+    "func_8003FC68",
+    "func_80040868",
+    "func_80041014",
+    "func_8004422C",
+    "func_80047AD8",
+    "func_80048424",
+    "func_80049DB8",
+    "func_8004A090",
+    "func_8004A3D8",
+    "func_8004C0B4",
+    "func_8004CB34",
+    "func_8004CF08",
+    "func_8004D1E8",
+    "func_8004FC60",
+    "func_80055718",
+    "func_800577B8",
+    "func_80057864",
+    "func_80057930",
+    "func_80057A14",
+    "func_80057B70",
+    "func_80058048",
+    "func_80058964",
+    "func_8005902C",
+    "func_80059BB0",
+    "func_8005DA60",
+    "func_8005DC6C",
+    "func_8005DFF4",
+    "func_8005E104",
+    "func_8005E2A0",
+    "func_8005E52C",
+    "func_8005E924",
+    "func_8005EC1C",
+    "func_8005EC74",
+    "func_8005ECD0",
+    "func_8005EEBC",
+    "func_8005EF34",
+    "func_8005F12C",
+    "func_800601E4",
+    "func_80062034",
+    "func_8006229C",
+    "func_80062C10",
+    "func_80062D50",
+    "func_80062E60",
+    "func_80062EE8",
+    "func_80063158",
+    "func_800631F8",
+    "func_8006333C",
+    "func_8006346C",
+    "func_80063504",
+    "func_80063550",
+    "func_80063584",
+    "func_8006364C",
+    "func_80063694",
+    "func_800638A0",
+    "func_80063D80",
+    "func_800642EC",
+    "func_80064364",
+    "func_800643A8",
+    "func_800645BC",
+    "func_800646D0",
+    "func_80064744",
+    "func_80064808",
+    "func_8006490C",
+    "func_80073A54",
+    "func_80074590",
+    "func_80074960",
+    "func_80074AB8",
+    "func_80074CF0",
+    "func_80074E60",
+    "func_80074EE0",
+    "func_80074F90",
+    "func_80075030",
+    "func_80075060",
+    "func_800750D0",
+    "func_80075180",
+    "func_80075290",
+    "func_80075424",
+    "func_80075480",
+    "func_80075738",
+    "func_80075A60",
+    "func_80075CD0",
+    "func_80075D10",
+    "func_80078214",
+    "func_8007A078",
+    "func_8007D330",
+    "func_8007D440",
+    "func_8007D520",
+    "func_8007D660",
+    "func_8007D950",
+    "func_8007DAB4",
+    "func_8007DCC0",
+    "func_8007F2D0",
+    "func_80080890",
+    "func_80081260",
+    "func_800814E4",
+    "func_80081674",
+    "func_80081924",
+    "func_800821C0",
+    "func_80082354",
+    "func_80082500",
+    "func_800826D4",
+    "func_80082AEC",
+    "func_80082EE0",
+    "func_80082FDC",
+    "func_800832FC",
+    "func_80083700",
+    "func_80084210",
+    "func_800842E0",
+    "func_800844E4",
+    "func_80084B78",
+    "func_80084E1C",
+    "func_80084F10",
+    "func_80085010",
+    "func_80085290",
+    "func_80085370",
+    "func_800853D0",
+    "func_80085470",
+    "func_800854C0",
+    "func_80085510",
+    "func_8008559C",
+    "func_80085714",
+    "func_80085788",
+    "func_80085920",
+    "func_80085930",
+    "func_80085940",
+    "func_80085C60",
+    "func_80085CA0",
+    "func_80085D30",
+    "func_80085D60",
+    "func_80085D90",
+    "func_80085E10",
+    "func_80085E30",
+    "func_80085ED8",
+    "func_80085F90",
+    "func_80086118",
+    "func_8008619C",
+    "func_800862A4",
+    "func_80086520",
+    "func_80086A80",
+    "func_80087680",
+    "func_8007DC40",
+    "func_8000F6D8",
+    "func_80010B10",
+    "func_80012E7C",
+    "func_8001E01C",
+    "func_80041204",
+    "func_80053FCC",
+    "func_800543FC",
+    "func_8005F42C",
+    "func_800620FC",
+    "func_800626C8",
+    "func_800662B4",
+    "func_800664BC",
+    "func_800665F8",
+    "func_80066728",
+    "func_800667A0",
+    "func_80066828",
+    "func_80066A30",
+    "func_80066B70",
+    "func_8006927C",
+    "func_80069344",
+    "func_8006962C",
+    "func_8006DD68",
+    "func_80070548",
+    "func_80072E34",
+    "func_80073870",
+    "func_80074B20",
+    "func_80076950",
+    "func_80077034",
+    "func_8007707C",
+    "func_800770F0",
+    "func_80078868",
+    "func_800788B8",
+    "func_800788E8",
+    "func_80078A00",
+    "func_80078A40",
+    "func_80078A80",
+    "func_80078AC0",
+    "func_80078B30",
+    "func_80078CC0",
+    "func_80078CE4",
+    "func_80078D1C",
+    "func_80078D50",
+    "func_80079270",
+    "func_80079768",
+    "func_8007A5F0",
+    "func_8007CC74",
+    "func_8007CEB4",
+    "func_8007CF30",
+    "func_8007D0C0",
+    "func_8007D120",
+    "func_8007D168",
+    "func_8007D1E8",
+    "func_8007D874",
+    "func_8007D890",
+    "func_8007D95C",
+    "func_8007E580",
+    "func_8007E680",
+    "func_8007E700",
+    "func_8007E9F0",
+    "func_8007EAC0",
+    "func_8007EB10",
+    "func_8007EB54",
+    "func_8007EB80",
+    "func_8007EC30",
+    "func_8007EEA0",
+    "func_8007F020",
+    "func_8007F440",
+    "func_8007F5F0",
+    "func_8007F8C0",
+    "func_8007F960",
+    "func_8007FB30",
+    "func_80082C84",
+    "func_80083DC4",
+    "func_80084660",
+    "func_80085420",
+    "func_80086724",
+]
+ignored = [
+    "func_80008408",
+    "func_80008558",
+    "func_80036B80",
+    "func_80036FC0",
+    "func_8003E704",
+    "func_80048C94",
+    "func_8004965C",
+    "func_8005F39C",
+    "func_80066384",
+    "func_800668C0",
+    "func_80066A58",
+    "func_80066B20",
+    "func_80068B10",
+    "func_800694D4",
+    "func_800731D0",
+    "func_80073240",
+    "func_80073390",
+    "func_80073750",
+    "func_80073F40",
+    "func_8007429C",
+    "func_80074450",
+    "func_800745E4",
+    "func_80074678",
+    "func_80074900",
+    "func_800762E4",
+    "func_80076670",
+    "func_80078810",
+    "func_800789C0",
+    "func_80078C90",
+    "func_8007A1E4",
+    "func_8007B1E0",
+    "func_8007CE5C",
+    "func_8007D040",
+    "func_8007D4E0",
+    "func_8007D500",
+    "func_8007E4E0",
+    "func_8007F2F0",
+    "func_8007F780",
+    "func_80084D34",
+    "func_80085C50",
+    "func_8007FFF0",
+    "func_80079720",
+    "func_8006A7A0",
+    "func_8006A82C",
+    "func_8006A8B4",
+    "func_8006A910",
+    "func_8007AC78",
+    "func_8007AB10",
+]
+
+# Idle thread: after starting the boot thread it drops to priority 0 and spins (b 0x80000544).
+# Sleep in the KOS scheduler instead.
+[[patches.hook]]
+func = "BootIdleThread"
+before_vram = 0x80000544
+text = "pause_self(rdram);"
+
+# The boot thread's main loop polls the retrace and controller queues without blocking; on the
+# N64 an interrupt cuts in. Wait for an external message here (same hook as the PC/Miyoo ports).
+[[patches.hook]]
+func = "BootLoadInitialAssets"
+before_vram = 0x80001CA4
+text = "lambo_main_loop_idle(rdram);"
+
+# State 7 loads the race over the menu's assets while up to two menu frames may still be queued
+# for drawing. Hold the state dispatcher until the frame-completion counter at 0x80098270 drains
+# (same hook as the PC/Miyoo ports).
+[[patches.hook]]
+func = "func_800028D0"
+before_vram = 0x80001CD0
+text = "if (MEM_H(0, (gpr)(int32_t)0x800CE6ACu) == 7 && MEM_H(0, (gpr)(int32_t)0x80098270u) > 0) { lambo_state7_wait(rdram); return; }"
+
+# Audio: each libultra synthesizer voice plays on its own AICA channel. Hooks at the entry of the
+# alSyn* voice functions mirror each change to the AICA side; the original functions still run
+# (src/dc_aica_synth.cpp). The functions were identified by the AL_FILTER_* type each one posts.
+[[patches.hook]]
+# alSynStartVoice (0x8007F670, type 14)
+func = "func_80080270"
+text = "{ void dc_syn_start_voice(uint8_t*, uint32_t, uint32_t); dc_syn_start_voice(rdram, (uint32_t)ctx->r5, (uint32_t)ctx->r6); }"
+before_vram = 0x8007F670
+
+[[patches.hook]]
+# alSynStartVoiceParams (0x8007FB80, type 13)
+func = "func_80080780"
+text = "{ void dc_syn_start_voice_params(uint8_t*, uint32_t, uint32_t, uint32_t, int32_t, uint32_t, uint32_t, uint32_t); dc_syn_start_voice_params(rdram, (uint32_t)ctx->r5, (uint32_t)ctx->r6, (uint32_t)ctx->r7, (int32_t)(int16_t)MEM_W(0x10, ctx->r29), (uint32_t)MEM_W(0x14, ctx->r29), (uint32_t)MEM_W(0x18, ctx->r29), (uint32_t)MEM_W(0x1C, ctx->r29)); }"
+before_vram = 0x8007FB80
+
+[[patches.hook]]
+# alSynStopVoice (0x8007F960, type 15)
+func = "func_80080560"
+text = "{ void dc_syn_stop_voice(uint8_t*, uint32_t); dc_syn_stop_voice(rdram, (uint32_t)ctx->r5); }"
+before_vram = 0x8007F960
+
+[[patches.hook]]
+# alSynFreeVoice (0x8007F9E0, type 0 when the voice was stolen)
+func = "func_800805E0"
+text = "{ void dc_syn_free_voice(uint8_t*, uint32_t); dc_syn_free_voice(rdram, (uint32_t)ctx->r5); }"
+before_vram = 0x8007F9E0
+
+[[patches.hook]]
+# alSynSetPitch (0x8007F830, type 7)
+func = "func_80080430"
+text = "{ void dc_syn_set_pitch(uint8_t*, uint32_t, uint32_t); dc_syn_set_pitch(rdram, (uint32_t)ctx->r5, (uint32_t)ctx->r6); }"
+before_vram = 0x8007F830
+
+[[patches.hook]]
+# alSynSetVol (0x8007F790, type 11)
+func = "func_80080390"
+text = "{ void dc_syn_set_vol(uint8_t*, uint32_t, int32_t, uint32_t); dc_syn_set_vol(rdram, (uint32_t)ctx->r5, (int32_t)(int16_t)ctx->r6, (uint32_t)ctx->r7); }"
+before_vram = 0x8007F790
+
+[[patches.hook]]
+# alSynSetPan (0x8007F700, type 12)
+func = "func_80080300"
+text = "{ void dc_syn_set_pan(uint8_t*, uint32_t, uint32_t); dc_syn_set_pan(rdram, (uint32_t)ctx->r5, (uint32_t)ctx->r6); }"
+before_vram = 0x8007F700
+
+[[patches.hook]]
+# alSynSetFXMix (0x8007F8C0, type 16)
+func = "func_800804C0"
+text = "{ void dc_syn_set_fxmix(uint8_t*, uint32_t, uint32_t); dc_syn_set_fxmix(rdram, (uint32_t)ctx->r5, (uint32_t)ctx->r6); }"
+before_vram = 0x8007F8C0
