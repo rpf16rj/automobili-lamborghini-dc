@@ -568,8 +568,10 @@ void voice_set_vol(Voice* v, float target, uint32_t t_us) {
 extern "C" int g_dc_aica_audio;
 int g_dc_aica_audio = 1;
 
+extern "C" int dc_music_owns(uint8_t* rdram, uint32_t voice);   /* music comes pre-rendered (dc_music.cpp) */
+
 extern "C" void dc_syn_start_voice(uint8_t* rdram, uint32_t voice, uint32_t wt) {
-    if (!g_dc_aica_audio) return;
+    if (!g_dc_aica_audio || dc_music_owns(rdram, voice)) return;
     Voice* v = voice_find(voice, 1);
     if (!v) return;
     voice_stop(v);
@@ -581,7 +583,7 @@ extern "C" void dc_syn_start_voice(uint8_t* rdram, uint32_t voice, uint32_t wt) 
 
 extern "C" void dc_syn_start_voice_params(uint8_t* rdram, uint32_t voice, uint32_t wt, uint32_t pitch_bits,
                                           int32_t vol, uint32_t pan, uint32_t fx, uint32_t t_us) {
-    if (!g_dc_aica_audio) return;
+    if (!g_dc_aica_audio || dc_music_owns(rdram, voice)) return;
     dc_syn_start_voice(rdram, voice, wt);
     Voice* v = voice_find(voice, 0);
     if (!v) return;
@@ -595,7 +597,7 @@ extern "C" void dc_syn_start_voice_params(uint8_t* rdram, uint32_t voice, uint32
 }
 
 extern "C" void dc_syn_stop_voice(uint8_t* rdram, uint32_t voice) {
-    (void)rdram;
+    if (dc_music_owns(rdram, voice)) return;
     Voice* v = voice_find(voice, 0);
     if (!v) return;
     /* Started and stopped within one audio frame: the N64 still plays it for part of the
@@ -611,25 +613,25 @@ extern "C" void dc_syn_free_voice(uint8_t* rdram, uint32_t voice) {
 }
 
 extern "C" void dc_syn_set_pitch(uint8_t* rdram, uint32_t voice, uint32_t pitch_bits) {
-    (void)rdram;
+    if (dc_music_owns(rdram, voice)) return;
     Voice* v = voice_find(voice, 1);
     if (v) v->pitch = bits_to_float(pitch_bits);
 }
 
 extern "C" void dc_syn_set_vol(uint8_t* rdram, uint32_t voice, int32_t vol, uint32_t t_us) {
-    (void)rdram;
+    if (dc_music_owns(rdram, voice)) return;
     Voice* v = voice_find(voice, 1);
     if (v) voice_set_vol(v, (float)(vol < 0 ? 0 : vol) * (1.0f / 32767.0f), t_us);
 }
 
 extern "C" void dc_syn_set_pan(uint8_t* rdram, uint32_t voice, uint32_t pan) {
-    (void)rdram;
+    if (dc_music_owns(rdram, voice)) return;
     Voice* v = voice_find(voice, 1);
     if (v) v->pan = (int)(pan & 0x7F);
 }
 
 extern "C" void dc_syn_set_fxmix(uint8_t* rdram, uint32_t voice, uint32_t fx) {
-    (void)rdram;
+    if (dc_music_owns(rdram, voice)) return;
     Voice* v = voice_find(voice, 1);
     if (v) v->fx = (int)(fx & 0x7F);
 }

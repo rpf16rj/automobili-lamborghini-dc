@@ -102,6 +102,24 @@ extern "C" void dc_lambo_vi_retrace(uint8_t* rdram) {
     dc_gfx_set_vi_gamma((rd32(rdram, next + 0x0C) & 0x8u) != 0); /* OSViContext.control: VI_CTRL_GAMMA_ON */
 }
 
+/* __scTaskReady (0x80073780), native: may the scheduler start this graphics task? The game waits
+ * until the last frame buffer is on screen, because the RDP must not draw over it. Here the PVR
+ * has its own buffers, and that wait left the CPU idle until the next retrace (~6-9 ms a frame)
+ * with the next frame already queued. So also start it as soon as two retraces have passed since
+ * the last one started. In a race that is also the ceiling: each frame moves the game 1/30 s, so
+ * faster frames would speed it up. */
+extern "C" uint32_t dc_vbl_now(void);
+extern "C" volatile uint32_t g_lambo_gfx_start_vbl;
+extern "C" void func_80074380(uint8_t* rdram, recomp_context* ctx) {
+    const gpr task = ctx->r4;
+    ctx->r2 = 0;
+    if (!task) return;
+    const uint32_t curr = rd32(rdram, 0x8008D1A0u), next = rd32(rdram, 0x8008D1A4u);
+    const bool race = (int16_t)MEM_H(0, (gpr)(int32_t)0x800CE6ACu) == 8;
+    if (dc_vbl_now() - g_lambo_gfx_start_vbl >= 2u || (!race && rd32(rdram, curr + 4) == rd32(rdram, next + 4)))
+        ctx->r2 = task;
+}
+
 /* ---- the boot thread's main loop -------------------------------------------------------------- */
 #define LAMBO_RETRACE_Q    0x80098788u
 #define LAMBO_CONTROLLER_Q 0x80098240u

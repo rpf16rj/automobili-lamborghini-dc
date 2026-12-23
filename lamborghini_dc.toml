@@ -265,6 +265,7 @@ stubs = [
     "func_80086724",
 ]
 ignored = [
+    "func_80074380",  # scheduler "is the last frame on screen?" check: native in dc_lambo.cpp
     "func_80008408",
     "func_80008558",
     "func_80036B80",
@@ -387,3 +388,50 @@ before_vram = 0x8007F700
 func = "func_800804C0"
 text = "{ void dc_syn_set_fxmix(uint8_t*, uint32_t, uint32_t); dc_syn_set_fxmix(rdram, (uint32_t)ctx->r5, (uint32_t)ctx->r6); }"
 before_vram = 0x8007F8C0
+
+# Start menu options (src/dc_cheats.cpp)
+
+[[patches.hook]]
+func = "BootLoadInitialAssets"
+text = "{ int dc_cheat_time(void); if (dc_cheat_time()) ctx->r11 = ctx->r24; }"
+before_vram = 0x80001558
+
+[[patches.hook]]
+func = "func_8003CD84"
+text = "{ int dc_cheat_unlocked(void); if (dc_cheat_unlocked()) ctx->r15 = 2; }"
+before_vram = 0x8003C53C
+
+[[patches.hook]]
+func = "func_8003CD84"
+text = "{ int dc_cheat_unlocked(void); if (dc_cheat_unlocked()) ctx->r8 = 2; }"
+before_vram = 0x8003C5E0
+
+[[patches.hook]]
+func = "func_8003CD84"
+text = "{ int dc_cheat_unlocked(void); if (dc_cheat_unlocked()) ctx->r11 = 2; }"
+before_vram = 0x8003C684
+
+[[patches.hook]]
+func = "func_8003CD84"
+text = "{ int dc_cheat_unlocked(void); if (dc_cheat_unlocked()) ctx->r25 = 2; }"
+before_vram = 0x8003C774
+
+[[patches.hook]]
+func = "func_8003CD84"
+text = "{ void dc_cheat_cars(uint8_t*); dc_cheat_cars(rdram); }"
+before_vram = 0x8003C81C
+
+[[patches.hook]]
+func = "func_800170C4"
+text = "{ float dc_cheat_step(uint8_t*, gpr, float); ctx->f18.fl = dc_cheat_step(rdram, ctx->r11, ctx->f18.fl); }"
+before_vram = 0x800165D8
+
+[[patches.hook]]
+func = "func_800170C4"
+text = "{ float dc_cheat_step(uint8_t*, gpr, float); ctx->f18.fl = dc_cheat_step(rdram, ctx->r9, ctx->f18.fl); }"
+before_vram = 0x80016644
+
+[[patches.hook]]
+func = "func_8002622C"
+text = "{ int dc_cheat_fuel(void); if (dc_cheat_fuel()) ctx->f16.fl = 0.0f; }"
+before_vram = 0x800264CC

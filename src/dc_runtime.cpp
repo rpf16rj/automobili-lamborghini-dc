@@ -32,6 +32,8 @@ extern "C" bool dc_rsp_audio_need_more(void);
 extern "C" void dc_rsp_run_audio_task(uint8_t* rdram, const OSTask* task);
 extern "C" void dc_rsp_audio_take_stats(uint32_t out[7]);
 extern "C" void dc_aica_synth_frame(uint8_t* rdram);
+extern "C" void dc_music_init(void);
+extern "C" void dc_music_frame(uint8_t* rdram);
 extern "C" void dc_aica_synth_take_stats(uint32_t out[9]);
 extern "C" void dc_aica_synth_take_stats2(uint32_t out[4]);
 extern "C" int g_dc_aica_audio;
@@ -118,13 +120,14 @@ static inline void timed_ext_wait(semaphore_t* sem) {
 static int32_t s_section_addrs[16] = { 0 };
 extern "C" { static maple_device_t* dc_rumble_dev(int ch); }
 extern "C" void dc_gfx_take_vb_stats(uint32_t out[4]);
-extern "C" uint32_t g_dc_vb_dma_timeouts, g_dc_vb_dma_fallbacks;
+extern "C" uint32_t g_dc_vb_dma_timeouts, g_dc_vb_dma_fallbacks, g_dc_tex_fences;
 extern "C" { static int dc_gfx_busy_now(void); }
 extern "C" { extern uint32_t g_dc_stream_total, g_dc_stream_last_len, g_dc_decim_last_len; }
 extern "C" {
 int32_t* section_addresses = s_section_addrs;
 }
 
+extern "C" { volatile uint32_t g_lambo_gfx_start_vbl = 0; }   /* retrace the last display list started at */
 static uint8_t ALIGNED(32) s_rdram[DC_RDRAM_SIZE];
 
 /* ============================================================================
@@ -285,6 +288,8 @@ bool open_rom_file(void) {
 }
 
 uint32_t g_rom_miss_count = 0, g_rom_miss_us = 0;
+volatile int s_rom_reading = 0;
+volatile uint32_t s_rom_last_ms = 0;
 
 /* Returns pointer to 32 KiB word-swapped page (matching RDRAM ^3 byte order!) */
 const uint8_t* get_rom_page(uint32_t page_idx) {
@@ -314,6 +319,7 @@ const uint8_t* get_rom_page(uint32_t page_idx) {
     uint8_t* dst = s_rom_cache_mem + (best_slot << ROM_PAGE_SHIFT);
     uint32_t file_off = page_idx << ROM_PAGE_SHIFT;
     size_t got = 0;
+    s_rom_reading = 1;
     if (fs_seek(s_rom_fd, (off_t)file_off, SEEK_SET) >= 0) {
         while (got < ROM_PAGE_SIZE) {
             ssize_t r = fs_read(s_rom_fd, dst + got, ROM_PAGE_SIZE - got);
@@ -321,6 +327,8 @@ const uint8_t* get_rom_page(uint32_t page_idx) {
             got += (size_t)r;
         }
     }
+    s_rom_reading = 0;
+    s_rom_last_ms = (uint32_t)timer_ms_gettime64();
     if (got < ROM_PAGE_SIZE) {
         memset(dst + got, 0, ROM_PAGE_SIZE - got);
     }
@@ -340,6 +348,11 @@ const uint8_t* get_rom_page(uint32_t page_idx) {
 }
 
 } // namespace
+
+/* The game is reading the ROM from the disc, or was a moment ago: the music waits. */
+extern "C" int dc_rom_busy(void) {
+    return s_rom_reading || (uint32_t)timer_ms_gettime64() - s_rom_last_ms < 60u;
+}
 
 /* Copy ROM bytes in natural order (pages are stored 32-bit word swapped). */
 extern "C" void dc_rom_read(uint32_t rom_off, uint8_t* dst, uint32_t n) {
@@ -1166,6 +1179,29 @@ void* pak_flush_worker(void* arg) {
     return nullptr;
 }
 
+/* Restart the console as its power switch would. arch_exit() is no use here: it shuts KOS down
+ * and destroys every thread, including the one that called it, which ended in a crash screen. */
+[[noreturn]] void hard_reset(void) {
+    printf("[Lambo DC] reset from the controller\n");
+    /* Never cut a VMU write: let a pending save start, then wait for the one in progress. */
+    for (int i = 0; i < 60; i++) {
+        bool dirty = false;
+        mutex_lock(&s_pak_mutex);
+        for (int ch = 0; ch < 4; ch++) dirty |= s_paks[ch].dirty;
+        mutex_unlock(&s_pak_mutex);
+        if (!dirty) break;
+        thd_sleep(50);
+    }
+    for (int i = 0; i < 100 && mutex_trylock(&s_pak_io_mutex) != 0; i++) thd_sleep(50);
+
+    irq_disable();
+    spu_disable();
+    *(volatile uint32_t*)0xA05F6890u = 0x7611u;   /* SB_SFRES: system reset */
+    for (volatile int i = 0; i < 2000000; i++) {}
+    reinterpret_cast<void (*)(void)>(0xA0000000u)();   /* not reset yet: enter the BIOS directly */
+    for (;;) {}
+}
+
 inline bool dc_controller_present(int ch) {
     return (ch >= 0 && ch < 4) && (maple_enum_type(ch, MAPLE_FUNC_CONTROLLER) != nullptr);
 }
@@ -1699,10 +1735,10 @@ static void gfx_task_core(uint8_t* rdram, uint32_t dl) {
         const unsigned long used = gfx_ms + aud_ms + blk_ms;
         { static uint32_t la = 0, lv = 0; printf("[LP] aud tasks %lu vbl %lu | tex cache clears %lu evicted %lu\n", (unsigned long)(s_dbg_aud_tasks - la), (unsigned long)(g_dc_vbl_count - lv), (unsigned long)g_dc_tex_clears, (unsigned long)g_dc_tex_evict); la = s_dbg_aud_tasks; lv = g_dc_vbl_count; }
         { extern uint32_t g_dc_frames_skipped; printf("[LAMBO PERF]   frames skipped %lu | requeue %lu\n", (unsigned long)g_dc_frames_skipped, (unsigned long)g_dbg_requeue_n); g_dbg_requeue_n = 0; (void)(0); g_dc_frames_skipped = 0; }
-        printf("[LAMBO PERF]   rom cache misses %lu (%lu ms reading disc) | vi period %lu swaps %lu | list dma timeouts %lu fallbacks %lu\n",
+        printf("[LAMBO PERF]   rom cache misses %lu (%lu ms reading disc) | vi period %lu swaps %lu | list dma timeouts %lu fallbacks %lu | tex fences %lu\n",
                (unsigned long)g_rom_miss_count, (unsigned long)(g_rom_miss_us / 1000u),
                (unsigned long)s_vi_retrace_period, (unsigned long)s_perf_swaps,
-               (unsigned long)g_dc_vb_dma_timeouts, (unsigned long)g_dc_vb_dma_fallbacks);
+               (unsigned long)g_dc_vb_dma_timeouts, (unsigned long)g_dc_vb_dma_fallbacks, (unsigned long)g_dc_tex_fences);
         s_perf_swaps = 0;
         {
             uint32_t ys[9];
@@ -1873,6 +1909,7 @@ static bool dc_frameskip_decide(void) {
 void osSpTaskStartGo_recomp(uint8_t* rdram, recomp_context* ctx) {
     const OSTask* task = TO_PTR(const OSTask, ctx->r4);
     if (task->t.type == M_GFXTASK) {
+        g_lambo_gfx_start_vbl = g_dc_vbl_count;
         uint32_t dl = (uint32_t)task->t.data_ptr;
         if (dc_frameskip_decide()) {
             if (g_dc_async_gfx) { while (s_gfx_busy) sem_wait(&s_gfx_done); }
@@ -1926,6 +1963,7 @@ void osSpTaskStartGo_recomp(uint8_t* rdram, recomp_context* ctx) {
         if (g_dc_aica_audio) {
             /* Voices play on AICA channels: apply this audio frame's synthesizer changes and
              * skip the software mixer (the frame's output buffer is fed as silence). */
+            dc_music_frame(rdram);
             dc_aica_synth_frame(rdram);
         } else {
             dc_rsp_run_audio_task(rdram, task);
@@ -1950,6 +1988,20 @@ static void fill_cont_status(OSContStatus* data, uint8_t* bitpattern_out) {
         }
     }
     if (bitpattern_out) *bitpattern_out = pat;
+}
+
+/* Called a few times per second by the HANG_WATCH thread, so the buttons also work while the
+ * game is loading or stuck. */
+extern "C" void dc_reset_poll(void) {
+    constexpr uint32_t COMBO = CONT_START | CONT_A | CONT_B | CONT_X | CONT_Y;
+    for (int ch = 0; ch < 4; ch++) {
+        maple_device_t* dev = maple_enum_type(ch, MAPLE_FUNC_CONTROLLER);
+        cont_state_t* st = dev ? static_cast<cont_state_t*>(maple_dev_status(dev)) : nullptr;
+        if (st && (st->buttons & COMBO) == COMBO) hard_reset();
+    }
+#ifdef DC_RESET_TEST   /* ms after power-on: tests the reset without a controller */
+    if (timer_ns_gettime64() / 1000000u >= DC_RESET_TEST) hard_reset();
+#endif
 }
 
 void osContInit_recomp(uint8_t* rdram, recomp_context* ctx) {
@@ -1989,10 +2041,7 @@ extern "C" int dc_read_n64_pad(int ch, uint16_t* out_btn, int8_t* out_x, int8_t*
     cont_state_t* st = static_cast<cont_state_t*>(maple_dev_status(dev));
     if (!st) return 0;
 
-    if ((st->buttons & (CONT_START | CONT_A | CONT_B | CONT_X | CONT_Y)) ==
-        (CONT_START | CONT_A | CONT_B | CONT_X | CONT_Y)) {
-        arch_exit();
-    }
+    /* A+B+X+Y+Start is handled by dc_reset_poll(). */
 
     uint16_t n64_btn = 0;
     /* Automobili Lamborghini: A or Z accelerates, B brakes (vehicle update tests buttons & 0xA000
@@ -2024,8 +2073,69 @@ extern "C" int dc_read_n64_pad(int ch, uint16_t* out_btn, int8_t* out_x, int8_t*
 #ifdef LAMBO_TITLE_ONLY   /* one Start press, then stay on the title screen */
         if (t >= 30000 && t < 30120) n64_btn |= 0x1000;
 #else
-        if (t >= 6000 && t < 50000 && (t % 1000) < 120) n64_btn |= 0x9000;
-        if (t >= 50000) n64_btn |= 0x8000;
+        /* A+Start every second until the race loads (state 7/8), then hold A: Start would pause it. */
+        static bool in_race = false;
+        { uint8_t* rdram = s_rdram; int st = (int)(int16_t)MEM_H(0, (gpr)(int32_t)0x800CE6ACu); if (st == 7 || st == 8) in_race = true; }
+        if (in_race) n64_btn |= 0x8000;
+        else if (t >= 6000 && (t % 1000) < 120) n64_btn |= 0x9000;
+#ifdef LAMBO_SEL   /* log the menus; on screen LAMBO_SEL press Right 8 times before going on */
+        {
+            uint8_t* rdram = s_rdram; static int o0 = -1, o1 = -1, o2 = -1; static uint32_t t_sel = 0;
+            int scr = MEM_H(0, (gpr)(int32_t)0x80098562u), car = MEM_H(0, (gpr)(int32_t)0x800CE7E8u);
+            int rev = 0;
+            static const uint32_t f[4] = { 0x801EA702u, 0x801EA642u, 0x801EA842u, 0x801EB062u };
+            for (int i = 0; i < 4; i++) if (MEM_H(0, (gpr)(int32_t)f[i]) == 0) rev |= 1 << i;
+            if (scr != o0 || car != o1 || rev != o2) {
+                printf("[AUTO] t %lu tela %d carro %d inverso %x disp", (unsigned long)t, scr, car, rev);
+                for (int i = 0; i < 8; i++) printf(" %d", MEM_H(2 * i, (gpr)(int32_t)0x800985C0u));
+                printf("\n");
+                if (scr == (LAMBO_SEL) && !t_sel) t_sel = t;
+                o0 = scr; o1 = car; o2 = rev;
+            }
+            static uint32_t t_scr = 0; static int scr0 = -1;
+            if (scr != scr0) { scr0 = scr; t_scr = t; }
+#ifdef LAMBO_FUEL   /* pit stops on, as in the championship: fuel is spent */
+            if (in_race) MEM_H(0, (gpr)(int32_t)0x800CE7B0u) = 1;
+#endif
+            if (in_race && MEM_H(0, (gpr)(int32_t)0x800CE6B0u) == 3) {   /* racing: distance run by each car */
+                static float last[6][3], sum[6]; static uint32_t t_r = 0, n = 0;
+                for (int i = 0; i < 6; i++) {
+                    float d2 = 0;
+                    for (int k = 0; k < 3; k++) {
+                        union { int32_t i; float f; } u; u.i = MEM_W(4 * k, (gpr)(int32_t)(0x800B69A8u + 268u * (1 + 3 * i) + 0x14u));
+                        float dd = u.f - last[i][k]; last[i][k] = u.f; d2 += dd * dd;
+                    }
+                    if (t_r) sum[i] += __builtin_sqrtf(d2);
+                }
+                if (!t_r) t_r = t;
+                if ((t - t_r) / 5000u > n) { n++; printf("[DIST] %lu s:", (unsigned long)(n * 5)); { union { int32_t i; float f; } u; u.i = MEM_W(0x58, (gpr)(int32_t)(0x800A5EE8u + 132u)); printf(" (combustivel %d)", (int)(u.f * 100)); } for (int i = 0; i < 6; i++) printf(" %d", (int)sum[i]); printf("\n"); }
+            }
+            if (!in_race && t >= 8000) {
+                uint32_t d = t - t_scr;
+#ifdef LAMBO_CAR   /* arcade race with this car: Right to the arrow, A until it shows, Left, A */
+                static uint32_t t_ok = 0;
+                if (scr == 13) {
+                    n64_btn = 0;
+                    if (car == (LAMBO_CAR)) {
+                        if (!t_ok) t_ok = t;
+                        uint32_t e = t - t_ok;
+                        if (e >= 700 && e < 820) n64_btn = 0x0200;
+                        else if (e >= 1500 && (e - 1500) % 1000 < 120) n64_btn = 0x8000;
+                    } else if (d >= 4000 && d < 4120) n64_btn = 0x0100;
+                    else if (d >= 5000 && d % 1000 < 120) n64_btn = 0x8000;
+                }
+#endif
+#ifdef LAMBO_S2    /* another race type: Down this many times, then stay on the setup screen */
+                if (scr == 2) {
+                    n64_btn = 0;
+                    if (d >= 2000 && d < 2000u + 700u * (LAMBO_S2)) { if ((d - 2000) % 700 < 120) n64_btn = 0x0400; }
+                    else if (d >= 5000 && d % 1000 < 120) n64_btn = 0x8000;
+                }
+                if (scr == 3 || scr == 9 || scr == 10 || scr == 12) n64_btn = 0;
+#endif
+            }
+        }
+#endif
 #endif
     }
 #endif
@@ -2169,11 +2279,14 @@ extern "C" void dc_lambo_post_si_event(void) {
 }
 extern "C" void dc_lambo_set_rumble(int ch, int on) { if (on) g_lambo_motor_starts++; else g_lambo_motor_inits++; dc_set_rumble(ch, on != 0); }
 
+extern "C" void dc_cheats_menu(void);
+
 KOS_INIT_FLAGS(INIT_DEFAULT);
 
 int main(int argc, char** argv) {
     (void)argc; (void)argv;
     thd_set_hz(1000);
+    dc_cheats_menu();
     s_boot_ns = timer_ns_gettime64();
     sem_init(&s_ext_sem, 0);
 
@@ -2184,6 +2297,7 @@ int main(int argc, char** argv) {
 #endif
     dc_rsp_audio_init();
 
+    dc_music_init();                     /* before the ROM cache takes the rest of the memory */
     if (!open_rom_file()) {
         pvr_set_bg_color(0.4f, 0.0f, 0.0f);
         while (true) {
@@ -2239,3 +2353,6 @@ int main(int argc, char** argv) {
     }
     return 0;
 }
+
+/* For the scheduler check in dc_lambo.cpp. */
+extern "C" uint32_t dc_vbl_now(void) { return g_dc_vbl_count; }

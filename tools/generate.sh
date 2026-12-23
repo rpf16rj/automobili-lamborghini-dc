@@ -36,7 +36,7 @@ mkdir -p RecompiledFuncs
 
 # Every Dreamcast hook from lamborghini_dc.toml must have landed in the output.
 expected_hooks="$(grep -c '^\[\[patches.hook\]\]' lamborghini_dc.toml)"
-found_hooks="$(grep -hcE 'pause_self|lambo_main_loop_idle|lambo_state7_wait|lambo_stage|dc_syn_' RecompiledFuncs/*.c | awk '{s += $1} END {print s}')"
+found_hooks="$(grep -hcE 'pause_self|lambo_main_loop_idle|lambo_state7_wait|lambo_stage|dc_syn_|dc_cheat_' RecompiledFuncs/*.c | awk '{s += $1} END {print s}')"
 echo "Generated $(ls RecompiledFuncs | wc -l) files; hook lines found: $found_hooks (hooks configured: $expected_hooks)."
 if [ "$found_hooks" -lt "$expected_hooks" ]; then
     echo "error: some hooks are missing from the generated code." >&2
